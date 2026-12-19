@@ -110,7 +110,8 @@ class LiteRoutes(unittest.TestCase):
         self.assertEqual(self.q("SELECT AirlineID, Timestamp FROM flights"), [(20, "2026-12-16 13:00:00")], "stored time unchanged")
         self.assertEqual(self.q("SELECT AirlineID, Registration, First_Sighted, Times_Seen FROM aircraft WHERE AircraftID=1"),
                          [(20, "HL7789", "2024-03-05 01:00:00", 4)], "identity/first sighted/counter kept")
-        self.assertEqual(self.owners(), [(10, "Asiana Airlines", "2024-03-05", "2026-12-17"), (20, "Korean Air", "2026-12-17", None)])
+        self.assertEqual(self.owners(), [(10, "Asiana Airlines", None, "2026-12-17"), (20, "Korean Air", "2026-12-17", None)],
+                         "Asiana start unknown (NULL), closed on the event date")
         self.clock(D(2026, 12, 18, 2, 0))
         self.c.get("/add_flight_history/1")
         self.assertEqual(len(self.owners()), 2, "repeat receipt: no duplicate periods")

@@ -399532,7 +399532,7 @@ CREATE TABLE IF NOT EXISTS `aircraft_owners` (
   `AircraftID` int(11) NOT NULL,
   `AirlineID` int(11) DEFAULT NULL,
   `airline_name_snapshot` varchar(255) DEFAULT NULL,
-  `From_Date` date NOT NULL,
+  `From_Date` date DEFAULT NULL,
   `To_Date` date DEFAULT NULL,
   `Notes` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`OwnerID`),

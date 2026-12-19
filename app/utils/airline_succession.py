@@ -130,7 +130,7 @@ def event_local_date(event_utc, tz="Australia/Sydney"):
 
 OWNERS_DDL = ("CREATE TABLE IF NOT EXISTS aircraft_owners ("
               "OwnerID INT AUTO_INCREMENT PRIMARY KEY, AircraftID INT NOT NULL, AirlineID INT NULL, "
-              "airline_name_snapshot VARCHAR(255) NULL, From_Date DATE NOT NULL, To_Date DATE NULL, "
+              "airline_name_snapshot VARCHAR(255) NULL, From_Date DATE NULL, To_Date DATE NULL, "
               "Notes VARCHAR(255) NULL, KEY idx_owner_aircraft (AircraftID))")
 _owners_ready = {"ok": False}
 
@@ -156,23 +156,26 @@ def apply_operator_succession(session, aircraft_id, current_airline_id, event_ut
         return current_airline_id
     day = event_local_date(event_utc)
     ensure_owners_table(session)
+    # Serialize concurrent sightings of the same aircraft: lock its row, then re-read the operator. If another request
+    # has already moved it, record this sighting under the airline it has now and write nothing.
+    lock = "" if session.get_bind().dialect.name == "sqlite" else " FOR UPDATE"
+    locked = session.execute(text("SELECT AirlineID FROM aircraft WHERE AircraftID = :ac" + lock),
+                             {"ac": aircraft_id}).scalar()
+    if locked != current_airline_id:
+        return resolve_airline_id(locked, event_utc, rules, session)
     open_pred = session.execute(text("SELECT COUNT(*) FROM aircraft_owners WHERE AircraftID = :ac AND AirlineID = :old "
                                      "AND To_Date IS NULL"), {"ac": aircraft_id, "old": current_airline_id}).scalar()
     already_succ = session.execute(text("SELECT COUNT(*) FROM aircraft_owners WHERE AircraftID = :ac AND AirlineID = :new "
                                         "AND To_Date IS NULL"), {"ac": aircraft_id, "new": target}).scalar()
     if not open_pred and not already_succ:
-        # Lite had no ownership history: record the predecessor period (closed on the event date) so it is preserved.
-        first = session.execute(text("SELECT First_Sighted FROM aircraft WHERE AircraftID = :ac"), {"ac": aircraft_id}).scalar()
-        try:
-            from_day = (first if isinstance(first, datetime) else datetime.fromisoformat(str(first))).date() if first else day
-        except ValueError:
-            from_day = day
+        # Lite had no ownership history: record the predecessor period, closed on the event date, so it is preserved.
+        # When that operator's period began is not known (First_Sighted is not an ownership date), so From_Date is NULL.
         psnap = session.execute(text("SELECT AirlineName FROM airlines WHERE AirlineID = :id"),
                                 {"id": current_airline_id}).scalar()
         session.execute(text("INSERT INTO aircraft_owners (AircraftID, AirlineID, airline_name_snapshot, From_Date, To_Date, "
                              "Notes) VALUES (:ac, :al, :snap, :fd, :td, :notes)"),
-                        {"ac": aircraft_id, "al": current_airline_id, "snap": psnap, "fd": min(from_day, day), "td": day,
-                         "notes": "Operator before airline succession (recorded at succession)"})
+                        {"ac": aircraft_id, "al": current_airline_id, "snap": psnap, "fd": None, "td": day,
+                         "notes": "Operator before airline succession (start unknown; recorded at succession)"})
     session.execute(text("UPDATE aircraft_owners SET To_Date = :d WHERE AircraftID = :ac AND AirlineID = :old "
                          "AND To_Date IS NULL"), {"d": day, "ac": aircraft_id, "old": current_airline_id})
     already = session.execute(text("SELECT COUNT(*) FROM aircraft_owners WHERE AircraftID = :ac AND AirlineID = :new "
