@@ -2,6 +2,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash
 from datetime import datetime
 from sqlalchemy import text
 from extensions import db
+from utils.airline_succession import apply_operator_succession, resolve_airline_id
 
 edit_aircraft_bp = Blueprint("edit_aircraft", __name__, url_prefix="/edit_aircraft")
 
@@ -24,6 +25,17 @@ def edit_aircraft(aircraft_id):
             save_as_new_flight = request.form.get("save_as_new_flight") == "true"
 
             try:
+                if save_as_new_flight:
+                    # Airline succession (7838): a new sighting is recorded under the successor when a locally matched
+                    # rule is in effect. If the form kept the current operator, the aircraft transitions too (ownership
+                    # periods recorded, same transaction); an operator explicitly changed in the form is respected.
+                    current_airline = db.session.execute(text("SELECT AirlineID FROM aircraft WHERE AircraftID = :id"),
+                                                         {"id": aircraft_id}).scalar()
+                    if airline_id is not None and airline_id == current_airline:
+                        airline_id = apply_operator_succession(db.session, aircraft_id, current_airline, datetime.utcnow())
+                    else:
+                        airline_id = resolve_airline_id(airline_id, datetime.utcnow())
+
                 db.session.execute(text("""
                     UPDATE aircraft
                     SET AirlineID = :AirlineID,
@@ -51,10 +63,11 @@ def edit_aircraft(aircraft_id):
 
                 if save_as_new_flight:
                     db.session.execute(text("""
-                        INSERT INTO flights (AircraftID, FlightNumber, Departure, Arrival, Timestamp, Spotted_At)
-                        VALUES (:AircraftID, :FlightNumber, :Departure, :Arrival, :Timestamp, :Spotted_At)
+                        INSERT INTO flights (AircraftID, AirlineID, FlightNumber, Departure, Arrival, Timestamp, Spotted_At)
+                        VALUES (:AircraftID, :AirlineID, :FlightNumber, :Departure, :Arrival, :Timestamp, :Spotted_At)
                     """), {
                         "AircraftID": aircraft_id,
+                        "AirlineID": airline_id,
                         "FlightNumber": flight_number,
                         "Departure": departure,
                         "Arrival": arrival,

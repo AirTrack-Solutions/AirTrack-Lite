@@ -399525,4 +399525,18 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
+-- AirChat 7838/7873 (2026-12-19): ownership periods, needed to keep an airline's history when a merger moves an
+-- aircraft to its successor. Existing installs get the same table at runtime from utils/airline_succession.py.
+CREATE TABLE IF NOT EXISTS `aircraft_owners` (
+  `OwnerID` int(11) NOT NULL AUTO_INCREMENT,
+  `AircraftID` int(11) NOT NULL,
+  `AirlineID` int(11) DEFAULT NULL,
+  `airline_name_snapshot` varchar(255) DEFAULT NULL,
+  `From_Date` date NOT NULL,
+  `To_Date` date DEFAULT NULL,
+  `Notes` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`OwnerID`),
+  KEY `idx_owner_aircraft` (`AircraftID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Dump completed on 2025-06-18 10:48:17

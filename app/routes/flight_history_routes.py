@@ -2,6 +2,7 @@ from flask import Blueprint, redirect, url_for, flash, render_template
 from datetime import datetime
 from sqlalchemy import text
 from extensions import db
+from utils.airline_succession import apply_operator_succession
 
 flight_history_bp = Blueprint("flight_history", __name__, url_prefix="/add_flight_history")
 
@@ -50,6 +51,10 @@ def add_flight_history(aircraft_id):
 
         aircraft = dict(result._mapping)
         timestamp = datetime.now()
+        # Airline succession (7838): an aircraft still on a merged-away airline (exact names matched locally) moves to
+        # the successor (ownership periods recorded, same transaction) and this sighting is recorded under it.
+        aircraft["AirlineID"] = apply_operator_succession(db.session, aircraft_id, aircraft.get("AirlineID"),
+                                                          datetime.utcnow())
 
         db.session.execute(text("""
             INSERT INTO flights (

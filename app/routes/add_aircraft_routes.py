@@ -7,6 +7,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash,
 from datetime import datetime
 from sqlalchemy import text
 from extensions import db
+from utils.airline_succession import resolve_airline_id
 from utils.airport_utils import format_airport_display as airport_display
 
 add_aircraft_bp = Blueprint("add_aircraft", __name__, url_prefix="/aircraft")
@@ -83,6 +84,9 @@ def add_aircraft():
 
             aircraft_updated = datetime.now()
             first_sighted    = aircraft_updated
+            # Airline succession (7838): a sighting on/after a merger is recorded under the successor when the rule
+            # matches this database's airlines exactly; the event is 'now' (compared in UTC, stored value unchanged).
+            airline_id = resolve_airline_id(airline_id, datetime.utcnow())
 
             db.session.execute(text("""
                 INSERT INTO aircraft (
