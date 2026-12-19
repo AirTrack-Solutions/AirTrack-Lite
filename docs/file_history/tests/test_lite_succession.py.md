@@ -7,4 +7,4 @@ Drives the real Lite Add, Record again and Edit (save as new flight) routes with
 
 ## Entry Log
 - 2026-12-19: Created (AirChat 7873). 8 OK.
-- 2026-12-19: start date expectation is NULL (unknown). Companion tests/test_lite_concurrency_mariadb.py (skipped unless LITE_TEST_MARIADB_URL is set) runs two simultaneous transitions on a throwaway MariaDB.
+- 2026-12-19: start date expectation is NULL (unknown). Companion tests/test_succession_concurrency_mariadb.py (skipped unless SUCCESSION_TEST_MARIADB_URL is set) runs two simultaneous transitions on a throwaway MariaDB.
